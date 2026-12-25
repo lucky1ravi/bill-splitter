@@ -1,0 +1,5 @@
+# Copy to staging.tfvars or production.tfvars (not committed) and fill in.
+product        = "bill-splitter"
+environment    = "staging"
+github_subject = "repo:OWNER/NAME"
+budget_email   = "you@example.com"
