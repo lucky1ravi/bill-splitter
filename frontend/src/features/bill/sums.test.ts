@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { type Bill, MAX_DISHES, MAX_PEOPLE, MAX_PRICE, MAX_RATE } from "./bill";
-import { rupees, shares, totals } from "./sums";
+import { hundredths, rupees, shares, totals } from "./sums";
 
 /** A small seeded generator, so that every run makes the same bills. */
 function numbers(seed: number) {
@@ -51,4 +51,11 @@ test("tax and tip are each rounded to a paisa, half upwards", () => {
 test("amounts are written with Indian grouping and two decimals", () => {
   expect(rupees(0)).toBe("₹0.00");
   expect(rupees(1_23_45_678_05)).toBe("₹1,23,45,678.05");
+});
+
+test("typed amounts are turned into hundredths without decimal arithmetic", () => {
+  expect(["300", "10.5", "0.29", ".07", "5.", "100000.00"].map(hundredths)).toEqual([
+    30000, 1050, 29, 7, 500, 10000000,
+  ]);
+  expect(["", ".", "10.005", "-1", "1,000", "1e3", "abc"].map(hundredths)).toEqual(Array(7).fill(null));
 });
