@@ -44,7 +44,12 @@ export function BillPage() {
         <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-3.5 min-[800px]:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] min-[800px]:gap-5">
           <div className="grid grid-cols-[minmax(0,1fr)] gap-3.5">
             <People bill={bill} onChange={change} />
-            <Dishes bill={bill} onAdd={() => setSheet({})} onChangeDish={(at) => setSheet({ at })} />
+            <Dishes
+              bill={bill}
+              onChange={change}
+              onAdd={() => setSheet({})}
+              onChangeDish={(at) => setSheet({ at })}
+            />
           </div>
           <div className="min-[800px]:sticky min-[800px]:top-3">
             <Result bill={bill} />

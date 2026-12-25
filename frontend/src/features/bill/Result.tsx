@@ -2,10 +2,12 @@ import type { Bill } from "./bill";
 import { rupees, shares, totals } from "./sums";
 
 function Shares({ bill }: { bill: Bill }) {
-  if (bill.dishes.some((d) => d.who.length === 0)) {
+  const unticked = bill.dishes.filter((d) => d.who.length === 0).map((d) => d.name);
+  if (unticked.length > 0) {
     return (
       <p role="status" className="note">
-        A dish has nobody ticked, so no shares are shown.
+        Nobody is ticked for {unticked.join(", ")}. Tick someone or remove the dish to see the
+        shares.
       </p>
     );
   }
