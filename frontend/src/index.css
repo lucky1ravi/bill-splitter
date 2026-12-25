@@ -2,24 +2,73 @@
 
 /* The product's colours. Change them here to match a brand. */
 @theme {
-  --color-brand: #1d4f91;
-  --color-brand-dark: #163c6e;
-  --color-ink: #17202e;
-  --color-soft: #586174;
-  --color-line: #d5d9e2;
-  --color-page: #f6f7f9;
-  --color-danger: #a32020;
+  --color-brand: #14603f;
+  --color-brand-soft: #eaf4ee;
+  --color-ink: #17211c;
+  --color-soft: #52605a;
+  --color-line: #dbe3de;
+  --color-field: #7d8a84;
+  --color-page: #f7f9f8;
+  --color-danger: #a11d14;
+  --color-warn: #fff4d6;
+  --color-warn-line: #d9b45a;
 }
 
-body {
-  @apply bg-page text-ink antialiased;
+@layer base {
+  body {
+    @apply bg-page text-ink antialiased wrap-anywhere;
+  }
+
+  :focus-visible {
+    @apply outline-3 outline-offset-2 outline-[#e09b00];
+  }
+
+  input,
+  select {
+    @apply min-h-11 w-full min-w-0 rounded-lg border border-field bg-white px-2.5 py-2 text-base;
+  }
+
+  input[aria-invalid] {
+    @apply border-2 border-danger;
+  }
 }
 
-:focus-visible {
-  @apply outline-2 outline-offset-2 outline-brand;
+@layer components {
+  .card {
+    @apply min-w-0 rounded-[10px] border border-line bg-white p-3.5;
+  }
+
+  .card-title {
+    @apply mb-2 flex justify-between gap-2 text-[17px] font-bold;
+  }
+
+  .label {
+    @apply mt-2 mb-1 block text-sm font-semibold;
+  }
+
+  .btn {
+    @apply min-h-11 cursor-pointer rounded-lg border border-brand bg-white px-3.5 py-2 font-semibold text-brand;
+  }
+
+  .btn-primary {
+    @apply bg-brand text-white;
+  }
+
+  .btn-icon {
+    @apply grid w-11 flex-none place-items-center border-line p-0;
+  }
+
+  .note {
+    @apply rounded-lg border border-warn-line bg-warn px-3 py-2.5;
+  }
+
+  .error {
+    @apply mt-1.5 animate-[flash_.5s] text-sm font-semibold text-danger;
+  }
 }
 
-input,
-select {
-  @apply w-full rounded border border-line bg-white px-3 py-2;
+@keyframes flash {
+  from {
+    background: #ffd9d4;
+  }
 }

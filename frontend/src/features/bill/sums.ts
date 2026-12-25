@@ -1,0 +1,45 @@
+/** Totals, shares and amounts in rupees. Every amount is a whole number of paise. */
+import type { Bill } from "./bill";
+
+/** Divides evenly by every number from 1 to 20, so a part of a dish is never cut off. */
+const UNIT = 232792560n;
+
+export function totals(bill: Bill) {
+  const food = bill.dishes.reduce((sum, d) => sum + d.price, 0);
+  // Tax and tip are rounded separately, half a paisa upwards.
+  const percentOfFood = (hundredths: number) => Math.floor((food * hundredths + 5000) / 10000);
+  const tax = percentOfFood(bill.tax);
+  const tip = percentOfFood(bill.tip);
+  return { food, tax, tip, total: food + tax + tip };
+}
+
+/**
+ * What each person pays, in the order of the people. Needs at least one dish, and somebody
+ * ticked for every dish; the shares then add up to the total.
+ */
+export function shares(bill: Bill) {
+  const { food, total } = totals(bill);
+  const by = UNIT * BigInt(food);
+  const parts = bill.people.map((person) => {
+    const mine = bill.dishes.reduce(
+      (sum, d) =>
+        d.who.includes(person.id) ? sum + BigInt(d.price) * (UNIT / BigInt(d.who.length)) : sum,
+      0n,
+    );
+    const exact = mine * BigInt(total);
+    return { ...person, pay: Number(exact / by), rest: exact % by };
+  });
+  const left = total - parts.reduce((sum, p) => sum + p.pay, 0);
+  // Leftover paise go to the largest remainders. The sort is stable: ties stay in list order.
+  const favoured = new Set(
+    [...parts].sort((a, b) => (a.rest === b.rest ? 0 : a.rest > b.rest ? -1 : 1)).slice(0, left),
+  );
+  return parts.map((p) => ({ id: p.id, name: p.name, pay: favoured.has(p) ? p.pay + 1 : p.pay }));
+}
+
+const rupeeFormat = new Intl.NumberFormat("en-IN", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
+export const rupees = (paise: number) => `₹${rupeeFormat.format(paise / 100)}`;
