@@ -1,8 +1,6 @@
 import { type FormEvent, useRef, useState } from "react";
 import { addPerson, type Bill, MAX_PEOPLE, nameProblem, removePerson, renamePerson } from "./bill";
-
-/** A second "Remove" tap this soon would hit the row that moved under the finger. */
-const REMOVE_PAUSE_MS = 300;
+import { useRemovePause } from "./useRemovePause";
 
 type Refusal = { at: "add" | "rename"; text: string };
 
@@ -12,7 +10,7 @@ export function People({ bill, onChange }: { bill: Bill; onChange: (next: Bill) 
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const [tries, setTries] = useState(0);
   const nameField = useRef<HTMLInputElement>(null);
-  const removedAt = useRef(-Infinity);
+  const mayRemove = useRemovePause();
 
   function change(next: Bill) {
     setRefusal(null);
@@ -47,9 +45,7 @@ export function People({ bill, onChange }: { bill: Bill; onChange: (next: Bill) 
   }
 
   function remove(id: number) {
-    const now = performance.now();
-    if (now - removedAt.current < REMOVE_PAUSE_MS) return;
-    removedAt.current = now;
+    if (!mayRemove()) return;
     if (renaming?.id === id) setRenaming(null);
     change(removePerson(bill, id));
   }

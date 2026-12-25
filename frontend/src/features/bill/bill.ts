@@ -64,6 +64,10 @@ export function saveDish(bill: Bill, dish: Dish, at?: number): Bill {
   };
 }
 
+export function removeDish(bill: Bill, at: number): Bill {
+  return { ...bill, dishes: bill.dishes.filter((_, i) => i !== at) };
+}
+
 /** Removing a person also unticks them from every dish. */
 export function removePerson(bill: Bill, id: number): Bill {
   return {

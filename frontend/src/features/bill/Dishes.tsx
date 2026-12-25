@@ -1,13 +1,26 @@
 import { useState } from "react";
-import { type Bill, type Dish, MAX_DISHES } from "./bill";
+import { type Bill, type Dish, MAX_DISHES, removeDish } from "./bill";
 import { Icon } from "./People";
 import { rupees } from "./sums";
+import { useRemovePause } from "./useRemovePause";
 
-type Props = { bill: Bill; onAdd: () => void; onChangeDish: (at: number) => void };
+type Props = {
+  bill: Bill;
+  onChange: (next: Bill) => void;
+  onAdd: () => void;
+  onChangeDish: (at: number) => void;
+};
 
-export function Dishes({ bill, onAdd, onChangeDish }: Props) {
+export function Dishes({ bill, onChange, onAdd, onChangeDish }: Props) {
   // How often "Add dish" was refused. The key makes a repeated message flash again.
   const [refused, setRefused] = useState(0);
+  const mayRemove = useRemovePause();
+
+  function remove(at: number) {
+    if (!mayRemove()) return;
+    setRefused(0);
+    onChange(removeDish(bill, at));
+  }
 
   function add() {
     if (bill.dishes.length >= MAX_DISHES) return setRefused((n) => n + 1);
@@ -65,6 +78,14 @@ export function Dishes({ bill, onAdd, onChangeDish }: Props) {
               }}
             >
               <Icon path="M4 20h4L19 9l-4-4L4 16zM13 7l4 4" />
+            </button>
+            <button
+              type="button"
+              className="btn btn-icon"
+              aria-label={`Remove ${dish.name}`}
+              onClick={() => remove(at)}
+            >
+              <Icon path="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13" />
             </button>
           </li>
         ))}
