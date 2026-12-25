@@ -1,5 +1,13 @@
 import { expect, test } from "vitest";
-import { type Bill, MAX_DISHES, MAX_PEOPLE, MAX_PRICE, MAX_RATE } from "./bill";
+import {
+  type Bill,
+  makeDish,
+  MAX_DISHES,
+  MAX_PEOPLE,
+  MAX_PRICE,
+  MAX_RATE,
+  MAX_SHARES,
+} from "./bill";
 import { hundredths, rupees, shares, totals } from "./sums";
 
 /** A small seeded generator, so that every run makes the same bills. */
@@ -23,13 +31,20 @@ function billOf(people: number, dishes: number, next: ReturnType<typeof numbers>
   };
 }
 
+/** The same bill, with a number of shares for each ticked person. */
+function withNumbers(bill: Bill, numberOf: () => (id: number) => number): Bill {
+  return { ...bill, dishes: bill.dishes.map((d) => makeDish(d.name, d.price, d.who, numberOf())) };
+}
+
+const anyNumbers = (next: ReturnType<typeof numbers>) => () => () => next(1, MAX_SHARES);
+
 const sum = (bill: Bill) => shares(bill).reduce((all, share) => all + share.pay, 0);
 
-test("the shares of 10,000 made-up bills add up to the total", () => {
+test("the shares of 10,000 made-up bills with numbers 1 to 20 add up to the total", () => {
   const next = numbers(20261225);
   const wrong: Bill[] = [];
   for (let i = 0; i < 10_000; i += 1) {
-    const bill = billOf(next(1, MAX_PEOPLE), next(1, 12), next);
+    const bill = withNumbers(billOf(next(1, MAX_PEOPLE), next(1, 12), next), anyNumbers(next));
     if (sum(bill) !== totals(bill).total) wrong.push(bill);
   }
   expect(wrong).toEqual([]);
@@ -41,6 +56,27 @@ test("the shares of the largest bill add up to the total", () => {
   bill.tax = bill.tip = MAX_RATE;
   expect(totals(bill).total).toBe(3_000_000_000);
   expect(sum(bill)).toBe(3_000_000_000);
+});
+
+test("the same number for everybody on a dish gives the same amounts as 1 each", () => {
+  const next = numbers(7);
+  for (let i = 0; i < 1_000; i += 1) {
+    const bill = billOf(next(1, MAX_PEOPLE), next(1, 12), next);
+    const same = withNumbers(bill, () => {
+      const number = next(2, MAX_SHARES);
+      return () => number;
+    });
+    expect(shares(same)).toEqual(shares(bill));
+  }
+}, 60_000);
+
+test("the largest bill with many different sums of shares is worked out in under 100 ms", () => {
+  const next = numbers(3);
+  const bill = withNumbers(billOf(MAX_PEOPLE, MAX_DISHES, next), anyNumbers(next));
+  const start = performance.now();
+  const paid = sum(bill);
+  expect(performance.now() - start).toBeLessThan(100);
+  expect(paid).toBe(totals(bill).total);
 });
 
 test("tax and tip are each rounded to a paisa, half upwards", () => {

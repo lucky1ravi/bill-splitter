@@ -11,7 +11,7 @@ export const KEY = "bill-splitter.bill";
 
 export type Bill = {
   people: { id: number; name: string }[];
-  dishes: { name: string; price: number; who: number[] }[];
+  dishes: { name: string; price: number; who: number[]; shares?: Record<string, number> }[];
   tax: number;
   tip: number;
 };
@@ -206,3 +206,26 @@ export function expectNoShares(names: string[]) {
   const text = result();
   for (const name of names) expect(text).not.toContain(name);
 }
+
+/** A bill with one dish on which people have numbers of shares, by person id (05-data-model.md). */
+export function withShares(bill: Bill, at: number, shares: Record<string, number>): Bill {
+  return { ...bill, dishes: bill.dishes.map((dish, i) => (i === at ? { ...dish, shares } : dish)) };
+}
+
+/** The number field of a ticked person in the open dish form. */
+export const sharesField = (name: string) =>
+  within(dialog()).getByLabelText(`Shares for ${name}`) as HTMLInputElement;
+
+export async function typeShares(name: string, value: string) {
+  const field = sharesField(name);
+  await user.clear(field);
+  if (value !== "") await user.type(field, value);
+}
+
+/** A person's button on the dish form: a tap ticks or unticks. */
+export async function tap(name: string) {
+  await user.click(within(dialog()).getByRole("button", { name }));
+}
+
+/** The saved number of a person on a dish. A dish keeps no number for somebody who has 1. */
+export const savedShare = (at: number, id: number) => stored()?.dishes[at]?.shares?.[id] ?? 1;

@@ -9,6 +9,7 @@ import {
   MAX_PERSON_NAME,
   MAX_PRICE,
   MAX_RATE,
+  MAX_SHARES,
   sameName,
 } from "./bill";
 
@@ -26,6 +27,13 @@ const isWhole = (value: unknown, min: number, max: number): value is number =>
 
 const isName = (value: unknown, max: number): value is string =>
   typeof value === "string" && value !== "" && value === value.trim() && length(value) <= max;
+
+/** Missing, or numbers of shares by person id. A number for an unticked person is let through. */
+const areShares = (value: unknown) =>
+  value === undefined ||
+  (isObject(value) &&
+    !Array.isArray(value) &&
+    Object.values(value).every((number) => isWhole(number, 1, MAX_SHARES)));
 
 /** Whether saved data follows every rule of 05-data-model.md. */
 function isBill(value: unknown): value is Bill {
@@ -53,7 +61,8 @@ function isBill(value: unknown): value is Bill {
       isWhole(dish.price, 1, MAX_PRICE) &&
       Array.isArray(dish.who) &&
       dish.who.every((id) => ids.has(id)) &&
-      new Set(dish.who).size === dish.who.length,
+      new Set(dish.who).size === dish.who.length &&
+      areShares(dish.shares),
   );
 }
 

@@ -1,8 +1,5 @@
 /** Totals, shares and amounts in rupees. Every amount is a whole number of paise. */
-import type { Bill } from "./bill";
-
-/** Divides evenly by every number from 1 to 20, so a part of a dish is never cut off. */
-const UNIT = 232792560n;
+import { type Bill, type Dish, MAX_SHARES, shareOf } from "./bill";
 
 /**
  * Typed text such as "10.5" as a whole number of hundredths (1050), worked out from the digits.
@@ -13,6 +10,26 @@ export function hundredths(text: string) {
   if (!match || !/\d/.test(text)) return null;
   const [, whole, part = ""] = match;
   return Number(whole) * 100 + Number(part.padEnd(2, "0"));
+}
+
+/** Typed text as a number of shares. Null if it isn't a whole number from 1 to the most allowed. */
+export function shareNumber(text: string) {
+  const digits = text.trim();
+  const number = Number(digits);
+  return /^\d+$/.test(digits) && number >= 1 && number <= MAX_SHARES ? number : null;
+}
+
+const sharesOfAll = (dish: Dish) =>
+  BigInt(dish.who.reduce((sum, id) => sum + shareOf(dish, id), 0));
+
+const greatestDivisor = (a: bigint, b: bigint): bigint => (b === 0n ? a : greatestDivisor(b, a % b));
+
+/**
+ * The least number that divides evenly by the sum of shares of every dish, so that a part of a
+ * dish is never cut off. A dish with nobody ticked has no sum and is left out.
+ */
+function commonUnit(sums: bigint[]) {
+  return sums.reduce((unit, sum) => (sum ? (unit / greatestDivisor(unit, sum)) * sum : unit), 1n);
 }
 
 export function totals(bill: Bill) {
@@ -30,11 +47,14 @@ export function totals(bill: Bill) {
  */
 export function shares(bill: Bill) {
   const { food, total } = totals(bill);
-  const by = UNIT * BigInt(food);
+  const unit = commonUnit(bill.dishes.map(sharesOfAll));
+  const by = unit * BigInt(food);
   const parts = bill.people.map((person) => {
     const mine = bill.dishes.reduce(
       (sum, d) =>
-        d.who.includes(person.id) ? sum + BigInt(d.price) * (UNIT / BigInt(d.who.length)) : sum,
+        d.who.includes(person.id)
+          ? sum + BigInt(d.price) * BigInt(shareOf(d, person.id)) * (unit / sharesOfAll(d))
+          : sum,
       0n,
     );
     const exact = mine * BigInt(total);
