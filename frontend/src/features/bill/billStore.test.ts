@@ -1,6 +1,9 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { createElement } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { App } from "../../App";
 import { type Bill, emptyBill } from "./bill";
-import { openBill, saveBill, takeOver } from "./billStore";
+import { clearBill, openBill, saveBill, takeOver } from "./billStore";
 
 const KEY = "bill-splitter.bill";
 
@@ -20,7 +23,7 @@ const dish = (change: object) => ({ ...good, dishes: [{ ...good.dishes[0], ...ch
 beforeEach(() => localStorage.clear());
 afterEach(() => vi.restoreAllMocks());
 
-const refuse = (method: "getItem" | "setItem") =>
+const refuse = (method: "getItem" | "setItem" | "removeItem") =>
   vi.spyOn(Storage.prototype, method).mockImplementation(() => {
     throw new DOMException("no", "SecurityError");
   });
@@ -101,4 +104,41 @@ test("while reading is refused, the bill is empty and nothing is written", () =>
   expect(takeOver()).toBeNull();
   expect(saveBill(emptyBill())).toBe(false);
   expect(write).not.toHaveBeenCalled();
+});
+
+test("a cleared bill leaves no entry, and the tab stays up to date", () => {
+  saveBill(good);
+  openBill();
+  expect(clearBill()).toBe(true);
+  expect(localStorage.getItem(KEY)).toBeNull();
+  expect(takeOver()).toBeNull();
+});
+
+test("a refused removal is reported, and the tab stays up to date", () => {
+  saveBill(good);
+  openBill();
+  refuse("removeItem");
+  expect(clearBill()).toBe(false);
+  expect(localStorage.getItem(KEY)).toBe(JSON.stringify(good));
+  expect(takeOver()).toBeNull();
+});
+
+test("while reading is refused, nothing is removed", () => {
+  saveBill(good);
+  refuse("getItem");
+  const removal = vi.spyOn(Storage.prototype, "removeItem");
+  expect(clearBill()).toBe(false);
+  expect(removal).not.toHaveBeenCalled();
+});
+
+test("if removing is refused, the page is emptied and never says the bill is cleared", () => {
+  saveBill(good);
+  refuse("removeItem");
+  render(createElement(App));
+  fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+  fireEvent.click(screen.getByRole("button", { name: "Yes, clear the bill" }));
+  expect(screen.queryByLabelText("Remove Asha")).toBeNull();
+  expect(screen.queryByLabelText("Change Paneer")).toBeNull();
+  expect(document.body.textContent).toContain("The saved bill could not be erased.");
+  expect(document.body.textContent).not.toContain("The bill is cleared");
 });

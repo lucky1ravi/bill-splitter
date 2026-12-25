@@ -118,3 +118,19 @@ export function saveBill(bill: Bill) {
   seen = text;
   return true;
 }
+
+/**
+ * Erases the saved bill, and says whether that worked. Call `takeOver` first. Like saving, it
+ * doesn't touch anything while the browser refuses to read.
+ */
+export function clearBill() {
+  if (read() === undefined) return false;
+  try {
+    localStorage.removeItem(KEY);
+  } catch (error) {
+    refused(error);
+    return false;
+  }
+  seen = null;
+  return true;
+}
