@@ -1,23 +1,57 @@
-import { useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { type Bill, type Dish, saveDish } from "./bill";
-import { openBill, saveBill } from "./billStore";
+import { openBill, saveBill, takeOver } from "./billStore";
 import { Dishes } from "./Dishes";
 import { DishSheet } from "./DishSheet";
 import { People } from "./People";
+import { type Rate, Rates } from "./Rates";
 import { Result } from "./Result";
+
+const NOTES = {
+  unreadable: "The saved bill could not be read. This is a new, empty bill.",
+  changed:
+    "The bill had changed in another tab, so your last change was not made. This is the saved bill.",
+  cleared: "The bill was cleared in another tab, so your last change was not made.",
+};
 
 export function BillPage() {
   const [opened] = useState(openBill);
   const [bill, setBill] = useState(opened.bill);
-  const [unreadable, setUnreadable] = useState(opened.unreadable);
+  const [note, setNote] = useState<keyof typeof NOTES | null>(
+    opened.unreadable ? "unreadable" : null,
+  );
+  // False while the browser refuses to read or save the bill.
+  const [kept, setKept] = useState(!opened.noRead);
+  // Percentages that are being typed. The result follows them before they are saved.
+  const [preview, setPreview] = useState<Partial<Record<Rate, number>>>({});
+  // Counts takeovers of another tab's bill. As a key, it builds the whole page anew.
+  const [takeovers, setTakeovers] = useState(0);
+  const noteLine = useRef<HTMLParagraphElement>(null);
+
+  // The message of a takeover must be in view, wherever the change was tried.
+  useEffect(() => {
+    if (takeovers > 0) noteLine.current?.scrollIntoView?.({ block: "nearest" });
+  }, [takeovers]);
 
   // The open dish form: for a new dish, or for the dish at this place in the list.
   const [sheet, setSheet] = useState<{ at?: number } | null>(null);
 
   function change(next: Bill) {
-    saveBill(next);
+    setKept(saveBill(next));
     setBill(next);
-    setUnreadable(false);
+    setNote(null);
+  }
+
+  /** Called before every change. Another tab's bill replaces this one, and the change is dropped. */
+  function isCurrent() {
+    const newer = takeOver();
+    if (!newer) return true;
+    setBill(newer.bill);
+    setNote(newer.unreadable ? "unreadable" : newer.cleared ? "cleared" : "changed");
+    setSheet(null);
+    setPreview({});
+    setTakeovers((n) => n + 1);
+    return false;
   }
 
   function keepDish(dish: Dish) {
@@ -26,7 +60,7 @@ export function BillPage() {
   }
 
   return (
-    <>
+    <Fragment key={takeovers}>
       <header className="bg-brand text-white" inert={sheet !== null}>
         <div className="mx-auto flex max-w-[960px] items-center gap-2.5 px-4 py-2.5">
           <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
@@ -36,28 +70,41 @@ export function BillPage() {
         </div>
       </header>
       <main className="mx-auto max-w-[960px] px-4 pt-3.5 pb-8" inert={sheet !== null}>
-        {unreadable && (
+        {!kept && (
           <p role="status" className="note mb-3.5">
-            The saved bill could not be read. This is a new, empty bill.
+            This browser can’t save the bill, so it will not be kept after you close the page. You
+            can still use it.
+          </p>
+        )}
+        {note && (
+          <p ref={noteLine} role="status" className="note mb-3.5">
+            {NOTES[note]}
           </p>
         )}
         <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-3.5 min-[800px]:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] min-[800px]:gap-5">
           <div className="grid grid-cols-[minmax(0,1fr)] gap-3.5">
-            <People bill={bill} onChange={change} />
+            <People bill={bill} onChange={change} isCurrent={isCurrent} />
             <Dishes
               bill={bill}
               onChange={change}
               onAdd={() => setSheet({})}
               onChangeDish={(at) => setSheet({ at })}
+              isCurrent={isCurrent}
+            />
+            <Rates
+              bill={bill}
+              onPreview={(rate, value) => setPreview((typed) => ({ ...typed, [rate]: value }))}
+              onAccept={(rate, value) => change({ ...bill, [rate]: value })}
+              isCurrent={isCurrent}
             />
           </div>
           <div className="min-[800px]:sticky min-[800px]:top-3">
-            <Result bill={bill} />
+            <Result bill={{ ...bill, tax: preview.tax ?? bill.tax, tip: preview.tip ?? bill.tip }} />
           </div>
         </div>
         <footer className="mt-4.5 text-center text-sm text-soft">
-          Your bill stays on this phone until you clear it. Once open, this page works without
-          internet.
+          {kept && "Your bill stays on this phone until you clear it. "}Once open, this page works
+          without internet.
         </footer>
       </main>
       {sheet && (
@@ -66,8 +113,9 @@ export function BillPage() {
           dish={sheet.at === undefined ? undefined : bill.dishes[sheet.at]}
           onSave={keepDish}
           onCancel={() => setSheet(null)}
+          isCurrent={isCurrent}
         />
       )}
-    </>
+    </Fragment>
   );
 }

@@ -1,6 +1,6 @@
-import { beforeEach, expect, test } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { type Bill, emptyBill } from "./bill";
-import { openBill, saveBill } from "./billStore";
+import { openBill, saveBill, takeOver } from "./billStore";
 
 const KEY = "bill-splitter.bill";
 
@@ -18,6 +18,12 @@ const person = (id: unknown, name: unknown) => ({ ...good, people: [{ id, name }
 const dish = (change: object) => ({ ...good, dishes: [{ ...good.dishes[0], ...change }] });
 
 beforeEach(() => localStorage.clear());
+afterEach(() => vi.restoreAllMocks());
+
+const refuse = (method: "getItem" | "setItem") =>
+  vi.spyOn(Storage.prototype, method).mockImplementation(() => {
+    throw new DOMException("no", "SecurityError");
+  });
 
 test("nothing saved is an empty bill", () => {
   expect(openBill()).toEqual({ bill: emptyBill(), unreadable: false });
@@ -52,4 +58,47 @@ test.each([
   localStorage.setItem(KEY, text);
   expect(openBill()).toEqual({ bill: emptyBill(), unreadable: true });
   expect(localStorage.getItem(KEY)).toBe(text);
+});
+
+test("a tab that is up to date has nothing to take over, also after its own save", () => {
+  openBill();
+  expect(takeOver()).toBeNull();
+  expect(saveBill(good)).toBe(true);
+  expect(takeOver()).toBeNull();
+});
+
+test("a bill that another tab changed or cleared is taken over once", () => {
+  saveBill(good);
+  openBill();
+  localStorage.setItem(KEY, JSON.stringify({ ...good, tax: 0 }));
+  expect(takeOver()).toEqual({ bill: { ...good, tax: 0 }, unreadable: false, cleared: false });
+  expect(takeOver()).toBeNull();
+  localStorage.removeItem(KEY);
+  expect(takeOver()).toEqual({ bill: emptyBill(), unreadable: false, cleared: true });
+});
+
+test("unreadable text from another tab is taken over as unreadable", () => {
+  openBill();
+  localStorage.setItem(KEY, "{");
+  expect(takeOver()).toEqual({ bill: emptyBill(), unreadable: true, cleared: false });
+});
+
+test("a refused save is reported, and the tab stays up to date for the next try", () => {
+  saveBill(good);
+  openBill();
+  refuse("setItem");
+  expect(saveBill({ ...good, tax: 0 })).toBe(false);
+  expect(takeOver()).toBeNull();
+  vi.restoreAllMocks();
+  expect(saveBill({ ...good, tax: 0 })).toBe(true);
+});
+
+test("while reading is refused, the bill is empty and nothing is written", () => {
+  saveBill(good);
+  refuse("getItem");
+  const write = vi.spyOn(Storage.prototype, "setItem");
+  expect(openBill()).toEqual({ bill: emptyBill(), unreadable: false, noRead: true });
+  expect(takeOver()).toBeNull();
+  expect(saveBill(emptyBill())).toBe(false);
+  expect(write).not.toHaveBeenCalled();
 });

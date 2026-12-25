@@ -9,22 +9,24 @@ type Props = {
   onChange: (next: Bill) => void;
   onAdd: () => void;
   onChangeDish: (at: number) => void;
+  /** False if another tab changed the bill. The change that was tried is then dropped. */
+  isCurrent?: () => boolean;
 };
 
-export function Dishes({ bill, onChange, onAdd, onChangeDish }: Props) {
+export function Dishes({ bill, onChange, onAdd, onChangeDish, isCurrent = () => true }: Props) {
   // How often "Add dish" was refused. The key makes a repeated message flash again.
   const [refused, setRefused] = useState(0);
   const mayRemove = useRemovePause();
 
   function remove(at: number) {
-    if (!mayRemove()) return;
+    if (!mayRemove() || !isCurrent()) return;
     setRefused(0);
     onChange(removeDish(bill, at));
   }
 
   function add() {
-    if (bill.dishes.length >= MAX_DISHES) return setRefused((n) => n + 1);
-    onAdd();
+    if (bill.dishes.length < MAX_DISHES) return onAdd();
+    if (isCurrent()) setRefused((n) => n + 1);
   }
 
   function sharers(dish: Dish) {
