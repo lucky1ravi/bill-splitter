@@ -50,7 +50,7 @@ resource "aws_cloudfront_response_headers_policy" "safe" {
   name = "${local.name}-safe"
   security_headers_config {
     content_security_policy {
-      content_security_policy = "default-src 'self'; img-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+      content_security_policy = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'"
       override                = true
     }
     content_type_options {
