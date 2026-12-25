@@ -8,9 +8,11 @@ type Props = {
   dish?: Dish;
   onSave: (dish: Dish) => void;
   onCancel: () => void;
+  /** False if another tab changed the bill. The change that was tried is then dropped. */
+  isCurrent?: () => boolean;
 };
 
-export function DishSheet({ people, dish, onSave, onCancel }: Props) {
+export function DishSheet({ people, dish, onSave, onCancel, isCurrent = () => true }: Props) {
   const [name, setName] = useState(dish?.name ?? "");
   const [price, setPrice] = useState(dish ? String(dish.price / 100) : "");
   const [who, setWho] = useState(dish?.who ?? []);
@@ -32,6 +34,7 @@ export function DishSheet({ people, dish, onSave, onCancel }: Props) {
 
   function save(event: FormEvent) {
     event.preventDefault();
+    if (!isCurrent()) return;
     const typedName = name.trim();
     const paise = hundredths(price.trim());
     const found = dishProblems(typedName, paise, who);

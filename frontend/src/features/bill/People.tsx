@@ -4,7 +4,14 @@ import { useRemovePause } from "./useRemovePause";
 
 type Refusal = { at: "add" | "rename"; text: string };
 
-export function People({ bill, onChange }: { bill: Bill; onChange: (next: Bill) => void }) {
+type Props = {
+  bill: Bill;
+  onChange: (next: Bill) => void;
+  /** False if another tab changed the bill. The change that was tried is then dropped. */
+  isCurrent: () => boolean;
+};
+
+export function People({ bill, onChange, isCurrent }: Props) {
   const [name, setName] = useState("");
   const [renaming, setRenaming] = useState<{ id: number; value: string } | null>(null);
   const [refusal, setRefusal] = useState<Refusal | null>(null);
@@ -25,6 +32,7 @@ export function People({ bill, onChange }: { bill: Bill; onChange: (next: Bill) 
   function add(event: FormEvent) {
     event.preventDefault();
     nameField.current?.focus({ preventScroll: true });
+    if (!isCurrent()) return;
     const value = name.trim();
     const problem =
       bill.people.length >= MAX_PEOPLE
@@ -37,6 +45,7 @@ export function People({ bill, onChange }: { bill: Bill; onChange: (next: Bill) 
 
   function saveName(event: FormEvent, id: number, old: string, typed: string) {
     event.preventDefault();
+    if (!isCurrent()) return;
     const value = typed.trim();
     const problem = nameProblem(bill.people, value, id);
     if (problem) return refuse("rename", `${problem} The name stays ${old}.`);
@@ -45,7 +54,7 @@ export function People({ bill, onChange }: { bill: Bill; onChange: (next: Bill) 
   }
 
   function remove(id: number) {
-    if (!mayRemove()) return;
+    if (!mayRemove() || !isCurrent()) return;
     if (renaming?.id === id) setRenaming(null);
     change(removePerson(bill, id));
   }

@@ -14,6 +14,9 @@ import {
 
 const KEY = "bill-splitter.bill";
 
+/** The text that this tab last read or wrote. Null means that nothing was saved. */
+let seen: string | null = null;
+
 type Fields = Record<string, unknown>;
 
 const isObject = (value: unknown): value is Fields => typeof value === "object" && value !== null;
@@ -54,9 +57,23 @@ function isBill(value: unknown): value is Bill {
   );
 }
 
-/** The saved bill. `unreadable` says that something is saved but it isn't a valid bill. */
-export function openBill(): { bill: Bill; unreadable: boolean } {
-  const text = localStorage.getItem(KEY);
+/** Reading and saving can be refused, for example when the browser blocks storage. */
+function refused(error: unknown) {
+  if (!(error instanceof DOMException)) throw error;
+}
+
+/** The saved text, null if nothing is saved, or undefined if the browser refuses to read. */
+function read() {
+  try {
+    return localStorage.getItem(KEY);
+  } catch (error) {
+    refused(error);
+    return undefined;
+  }
+}
+
+/** `unreadable` says that something is saved but it isn't a valid bill. */
+function parse(text: string | null): { bill: Bill; unreadable: boolean } {
   if (text === null) return { bill: emptyBill(), unreadable: false };
   let saved: unknown;
   try {
@@ -70,6 +87,34 @@ export function openBill(): { bill: Bill; unreadable: boolean } {
     : { bill: emptyBill(), unreadable: true };
 }
 
+/** The saved bill, when the page opens. `noRead` is set if the browser refuses to read. */
+export function openBill(): { bill: Bill; unreadable: boolean; noRead?: true } {
+  const text = read();
+  seen = text ?? null;
+  return text === undefined ? { ...parse(null), noRead: true } : parse(text);
+}
+
+/**
+ * To be called right before every change. Null if this tab is up to date. Otherwise another tab
+ * has saved or cleared the bill: this is what is there now, and the change must be dropped.
+ */
+export function takeOver() {
+  const text = read();
+  if (text === undefined || text === seen) return null;
+  seen = text;
+  return { ...parse(text), cleared: text === null };
+}
+
+/** Says whether the bill was saved. Nothing is written while the browser refuses to read. */
 export function saveBill(bill: Bill) {
-  localStorage.setItem(KEY, JSON.stringify(bill));
+  if (read() === undefined) return false;
+  const text = JSON.stringify(bill);
+  try {
+    localStorage.setItem(KEY, text);
+  } catch (error) {
+    refused(error);
+    return false;
+  }
+  seen = text;
+  return true;
 }
