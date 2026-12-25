@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from "react";
-import { type Bill, type Dish, saveDish } from "./bill";
-import { openBill, saveBill, takeOver } from "./billStore";
+import { type Bill, type Dish, emptyBill, saveDish } from "./bill";
+import { clearBill, openBill, saveBill, takeOver } from "./billStore";
+import { ClearDialog } from "./ClearDialog";
 import { Dishes } from "./Dishes";
 import { DishSheet } from "./DishSheet";
 import { People } from "./People";
@@ -12,6 +13,9 @@ const NOTES = {
   changed:
     "The bill had changed in another tab, so your last change was not made. This is the saved bill.",
   cleared: "The bill was cleared in another tab, so your last change was not made.",
+  erased: "The bill is cleared.",
+  notErased:
+    "The saved bill could not be erased. It may come back when you open the page again.",
 };
 
 export function BillPage() {
@@ -24,17 +28,20 @@ export function BillPage() {
   const [kept, setKept] = useState(!opened.noRead);
   // Percentages that are being typed. The result follows them before they are saved.
   const [preview, setPreview] = useState<Partial<Record<Rate, number>>>({});
-  // Counts takeovers of another tab's bill. As a key, it builds the whole page anew.
-  const [takeovers, setTakeovers] = useState(0);
+  // Counts takeovers of another tab's bill and clears. As a key, it builds the whole page anew.
+  const [rebuilds, setRebuilds] = useState(0);
   const noteLine = useRef<HTMLParagraphElement>(null);
 
-  // The message of a takeover must be in view, wherever the change was tried.
+  // The message of a takeover or a clear must be in view, wherever the person was.
   useEffect(() => {
-    if (takeovers > 0) noteLine.current?.scrollIntoView?.({ block: "nearest" });
-  }, [takeovers]);
+    if (rebuilds > 0) noteLine.current?.scrollIntoView?.({ block: "nearest" });
+  }, [rebuilds]);
 
   // The open dish form: for a new dish, or for the dish at this place in the list.
   const [sheet, setSheet] = useState<{ at?: number } | null>(null);
+  // Whether the page asks to confirm "Clear".
+  const [asking, setAsking] = useState(false);
+  const covered = sheet !== null || asking;
 
   function change(next: Bill) {
     setKept(saveBill(next));
@@ -46,12 +53,23 @@ export function BillPage() {
   function isCurrent() {
     const newer = takeOver();
     if (!newer) return true;
-    setBill(newer.bill);
-    setNote(newer.unreadable ? "unreadable" : newer.cleared ? "cleared" : "changed");
-    setSheet(null);
-    setPreview({});
-    setTakeovers((n) => n + 1);
+    replace(newer.bill, newer.unreadable ? "unreadable" : newer.cleared ? "cleared" : "changed");
     return false;
+  }
+
+  /** Shows another bill on a page built anew, so that nothing typed or open acts on it. */
+  function replace(next: Bill, why: keyof typeof NOTES) {
+    setBill(next);
+    setNote(why);
+    setSheet(null);
+    setAsking(false);
+    setPreview({});
+    setRebuilds((n) => n + 1);
+  }
+
+  function clear() {
+    if (!isCurrent()) return;
+    replace(emptyBill(), clearBill() ? "erased" : "notErased");
   }
 
   function keepDish(dish: Dish) {
@@ -60,16 +78,23 @@ export function BillPage() {
   }
 
   return (
-    <Fragment key={takeovers}>
-      <header className="bg-brand text-white" inert={sheet !== null}>
+    <Fragment key={rebuilds}>
+      <header className="bg-brand text-white" inert={covered}>
         <div className="mx-auto flex max-w-[960px] items-center gap-2.5 px-4 py-2.5">
           <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
             <path d="M5 3l2.3 1.5L9.7 3 12 4.5 14.3 3l2.4 1.5L19 3v18l-2.3-1.5L14.3 21 12 19.5 9.7 21l-2.4-1.5L5 21zM8.5 9h7M8.5 13h7" />
           </svg>
           <h1 className="flex-1 text-[21px] font-bold">Bill Splitter</h1>
+          <button
+            type="button"
+            className="btn border-white bg-transparent text-white"
+            onClick={() => setAsking(true)}
+          >
+            Clear
+          </button>
         </div>
       </header>
-      <main className="mx-auto max-w-[960px] px-4 pt-3.5 pb-8" inert={sheet !== null}>
+      <main className="mx-auto max-w-[960px] px-4 pt-3.5 pb-8" inert={covered}>
         {!kept && (
           <p role="status" className="note mb-3.5">
             This browser can’t save the bill, so it will not be kept after you close the page. You
@@ -116,6 +141,7 @@ export function BillPage() {
           isCurrent={isCurrent}
         />
       )}
+      {asking && <ClearDialog onClear={clear} onCancel={() => setAsking(false)} />}
     </Fragment>
   );
 }
