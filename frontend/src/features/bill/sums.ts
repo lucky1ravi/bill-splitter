@@ -4,6 +4,17 @@ import type { Bill } from "./bill";
 /** Divides evenly by every number from 1 to 20, so a part of a dish is never cut off. */
 const UNIT = 232792560n;
 
+/**
+ * Typed text such as "10.5" as a whole number of hundredths (1050), worked out from the digits.
+ * Null if the text isn't a number with at most 2 decimals.
+ */
+export function hundredths(text: string) {
+  const match = /^(\d*)(?:\.(\d{0,2}))?$/.exec(text);
+  if (!match || !/\d/.test(text)) return null;
+  const [, whole, part = ""] = match;
+  return Number(whole) * 100 + Number(part.padEnd(2, "0"));
+}
+
 export function totals(bill: Bill) {
   const food = bill.dishes.reduce((sum, d) => sum + d.price, 0);
   // Tax and tip are rounded separately, half a paisa upwards.

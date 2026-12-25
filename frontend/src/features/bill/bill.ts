@@ -39,6 +39,31 @@ export function renamePerson(bill: Bill, id: number, name: string): Bill {
   return { ...bill, people: bill.people.map((p) => (p.id === id ? { id, name } : p)) };
 }
 
+/** What is wrong with each part of a dish. Nothing is set when the dish can be saved. */
+export type DishProblems = { name?: string; price?: string; who?: string };
+
+/** `price` is in paise, or null if the typed text isn't an amount. */
+export function dishProblems(name: string, price: number | null, who: number[]) {
+  const problems: DishProblems = {};
+  if (!name || length(name) > MAX_DISH_NAME) {
+    problems.name = `Enter a dish name of 1 to ${MAX_DISH_NAME} characters.`;
+  }
+  if (price === null || price < 1 || price > MAX_PRICE) {
+    problems.price = "Enter a price from ₹0.01 to ₹1,00,000, with at most 2 decimals.";
+  }
+  if (who.length === 0) problems.who = "Who shared it? Tick at least one person.";
+  return problems;
+}
+
+/** Adds the dish at the end, or with `at` puts it in the place of the dish there. */
+export function saveDish(bill: Bill, dish: Dish, at?: number): Bill {
+  return {
+    ...bill,
+    dishes:
+      at === undefined ? [...bill.dishes, dish] : bill.dishes.map((d, i) => (i === at ? dish : d)),
+  };
+}
+
 /** Removing a person also unticks them from every dish. */
 export function removePerson(bill: Bill, id: number): Bill {
   return {

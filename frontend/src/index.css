@@ -62,6 +62,23 @@
     @apply rounded-lg border border-warn-line bg-warn px-3 py-2.5;
   }
 
+  .chip {
+    @apply flex max-w-full items-center gap-2 border-field text-left text-ink;
+  }
+
+  .chip::before {
+    content: "";
+    @apply size-4 flex-none rounded-sm border-2 border-field;
+  }
+
+  .chip[aria-pressed="true"] {
+    @apply border-2 border-brand bg-brand-soft;
+  }
+
+  .chip[aria-pressed="true"]::before {
+    @apply border-brand bg-brand shadow-[inset_0_0_0_2px_white];
+  }
+
   .error {
     @apply mt-1.5 animate-[flash_.5s] text-sm font-semibold text-danger;
   }
